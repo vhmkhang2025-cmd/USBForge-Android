@@ -62,7 +62,7 @@ class LogStore(private val maxEntries: Int = AppConfig.MAX_LOG_ENTRIES) {
     fun formatAsPlainText(items: List<LogEntry> = _entries.value): String {
         val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
         val sb = StringBuilder()
-        sb.appendLine("USB Forge / BootMaker Android — Diagnostic Log")
+        sb.appendLine("Shin ISO Mobile — Activity Log")
         sb.appendLine("Entries: ${items.size}")
         sb.appendLine("------------------------------------------------------------")
         items.forEach { entry ->

@@ -16,13 +16,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -51,12 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.usbforge.bootmaker.core.AppConfig
 import com.usbforge.bootmaker.model.LogLevel
 import com.usbforge.bootmaker.ui.components.ConfirmFlashDialog
 import com.usbforge.bootmaker.ui.components.PermissionGuardSheet
-import com.usbforge.bootmaker.ui.components.StatusPill
 import com.usbforge.bootmaker.ui.screens.FlashScreen
 import com.usbforge.bootmaker.ui.screens.OsStoreScreen
 import com.usbforge.bootmaker.ui.state.MainViewModel
@@ -75,6 +78,46 @@ fun UsbForgeRoot(
     viewModel: MainViewModel,
     isExpandedWidth: Boolean
 ) {
+    val isRooted by viewModel.usbManager.isRootAvailable.collectAsState()
+
+    // Strict security policy: Shin ISO Mobile does not run on rooted devices
+    if (isRooted) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Shield,
+                    contentDescription = null,
+                    tint = ForgeCrimson,
+                    modifier = Modifier.size(64.dp)
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "Device Not Supported",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Shin ISO Mobile does not run on rooted devices for security reasons. Please use an unrooted Android phone or tablet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+        return
+    }
+
     var currentTab by remember { mutableStateOf(ForgeDestination.FLASH) }
     var showLogSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -116,32 +159,28 @@ fun UsbForgeRoot(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("USB Forge", style = MaterialTheme.typography.titleMedium)
-                        if (AppConfig.DRY_RUN_WRITE) {
-                            StatusPill(text = "DRY_RUN", color = ForgeAmber)
-                        }
-                    }
+                    Text(
+                        text = "Shin ISO Mobile",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
                 actions = {
                     IconButton(onClick = { showLogSheet = true }) {
-                        Icon(Icons.Default.Terminal, contentDescription = "View diagnostic logs")
+                        Icon(Icons.Default.Terminal, contentDescription = "View activity logs")
                     }
                     IconButton(onClick = { viewModel.cycleTheme() }) {
-                        Icon(Icons.Default.DarkMode, contentDescription = "Switch theme")
+                        Icon(Icons.Default.LightMode, contentDescription = "Switch theme")
                     }
                 }
             )
         },
         bottomBar = {
             if (!isExpandedWidth) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     ForgeDestination.entries.forEach { dest ->
                         NavigationBarItem(
                             selected = currentTab == dest,
@@ -160,7 +199,10 @@ fun UsbForgeRoot(
                 .padding(innerPadding)
         ) {
             if (isExpandedWidth) {
-                NavigationRail(modifier = Modifier.fillMaxHeight()) {
+                NavigationRail(
+                    modifier = Modifier.fillMaxHeight(),
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
                     Spacer(Modifier.height(12.dp))
                     ForgeDestination.entries.forEach { dest ->
                         NavigationRailItem(
@@ -188,7 +230,6 @@ fun UsbForgeRoot(
                         onGoToStore = { currentTab = ForgeDestination.OS_STORE },
                         onRefreshUsb = { viewModel.refreshUsb() },
                         onSelectTarget = { viewModel.selectTarget(it) },
-                        onAttachSimUsb = { viewModel.attachSimulatedUsbForDryRun() },
                         onOpenPermissionInfo = { viewModel.openPermissionSheet(true) },
                         onVerifyToggle = { viewModel.updateVerifyAfterWrite(it) },
                         onStartClick = { viewModel.requestStartFlash() },
@@ -246,7 +287,7 @@ fun UsbForgeRoot(
                     OutlinedButton(
                         onClick = {
                             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cb.setPrimaryClip(ClipData.newPlainText("USB Forge Logs", viewModel.logStore.formatAsPlainText()))
+                            cb.setPrimaryClip(ClipData.newPlainText("Shin ISO Mobile Logs", viewModel.logStore.formatAsPlainText()))
                         }
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null)

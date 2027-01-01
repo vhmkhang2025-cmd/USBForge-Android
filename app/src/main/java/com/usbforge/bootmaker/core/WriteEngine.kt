@@ -103,8 +103,11 @@ class WriteEngine(
         try {
             // Guardrails before touching any device
             if (!effectiveDryRun) {
-                if (!usbStorageManager.isRootAvailable.value) {
-                    error("Raw block write requires root access. Enable DRY_RUN or switch to Non-Root preparation mode.")
+                if (usbStorageManager.isRootAvailable.value) {
+                    error("Rooted device detected. Shin ISO Mobile only runs on unrooted devices.")
+                }
+                if (target.blockDevicePath == null) {
+                    error("Android OS blocks unrooted apps from writing raw boot sectors directly to USB Type-C storage. You can still download ISOs, inspect headers, and verify SHA-256 on this device.")
                 }
                 if (!usbStorageManager.isAllowedTargetBlockPath(target.blockDevicePath)) {
                     error("Blocked unsafe target block path: ${target.blockDevicePath}")

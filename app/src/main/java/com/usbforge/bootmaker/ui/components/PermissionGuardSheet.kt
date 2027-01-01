@@ -32,30 +32,25 @@ fun PermissionGuardSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "USB Host & Root Capability Guard",
+                text = "Shin ISO Mobile · USB Host Guide",
                 style = MaterialTheme.typography.headlineSmall
             )
             InlineBanner(
-                message = "Current device mode: ${mode.label}",
-                tone = if (mode == CapabilityMode.ROOT_RAW_BLOCK) BannerTone.SUCCESS else BannerTone.WARN
+                message = "Standard unrooted Android device required. Rooted phones are blocked for security.",
+                tone = BannerTone.INFO
             )
             Text(
-                text = "Why Android restricts raw USB sector writes",
+                text = "How USB Type-C access works on Android",
                 style = MaterialTheme.typography.titleSmall
             )
             Text(
-                text = "Standard Android apps can inspect USB Type-C mass storage metadata through the USB Host API, " +
-                    "but cannot write raw sectors directly to /dev/block/sdX without root permissions. " +
-                    "To protect your phone or tablet, USB Forge always blocks and hides internal partitions " +
-                    "(mmcblk, nvme, ufs, dm-, loop, and system nodes).",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "• Non-Root / Limited Mode: Download OS ISOs, verify SHA-256/MD5 checksums, detect .cue/.bin optical images, and safely rehearse flashing with DRY_RUN_WRITE.\n" +
-                    "• Root / Raw Block Mode: Unmount external /dev/block/sdX cleanly and write DD/IMG/ISO hybrid images with fsync and read-back verification.",
+                text = "Shin ISO Mobile connects to external USB Type-C drives using the official Android USB Host API " +
+                    "and Storage Access Framework (SAF). Internal phone storage and system partitions are always hidden for safety.\n\n" +
+                    "• Download Linux ISOs (DistroWatch) & Windows ISO Media links.\n" +
+                    "• Inspect .ISO, .IMG, and .BIN/.CUE headers and verify SHA-256 checksums.\n" +
+                    "• Note: Android's built-in sandbox restricts unrooted apps from writing raw boot sectors directly to /dev/block/sdX.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(4.dp))
             Button(
@@ -64,7 +59,7 @@ fun PermissionGuardSheet(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
             ) {
-                Text("Understood")
+                Text("Got it")
             }
         }
     }

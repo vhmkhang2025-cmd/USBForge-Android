@@ -35,7 +35,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val downloadManager = app.isoDownloadManager
     val writeEngine = app.writeEngine
 
-    private val _themeMode = MutableStateFlow(AppThemeMode.DARK)
+    private val _themeMode = MutableStateFlow(AppThemeMode.LIGHT)
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
 
     private val _selectedSource = MutableStateFlow<ImageSource?>(null)

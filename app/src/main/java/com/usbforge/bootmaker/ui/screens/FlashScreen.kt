@@ -18,8 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
@@ -68,14 +67,13 @@ import com.usbforge.bootmaker.model.WritePhase
 import com.usbforge.bootmaker.model.WriteProgress
 import com.usbforge.bootmaker.ui.components.BannerTone
 import com.usbforge.bootmaker.ui.components.InlineBanner
-import com.usbforge.bootmaker.ui.components.StatusPill
 import com.usbforge.bootmaker.ui.theme.ForgeAmber
 import com.usbforge.bootmaker.ui.theme.ForgeCrimson
 import com.usbforge.bootmaker.ui.theme.ForgeEmerald
 import com.usbforge.bootmaker.ui.theme.MonoTabularStyle
 
 /**
- * Simple, iconic 3-step Balena Etcher-style flasher screen:
+ * Clean, bright 3-step Etcher-style workflow for Shin ISO Mobile:
  *   [1. Flash from file]  →  [2. Select target]  →  [3. Flash!]
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,7 +91,6 @@ fun FlashScreen(
     onGoToStore: () -> Unit,
     onRefreshUsb: () -> Unit,
     onSelectTarget: (UsbTargetDevice) -> Unit,
-    onAttachSimUsb: () -> Unit,
     onOpenPermissionInfo: () -> Unit,
     onVerifyToggle: (Boolean) -> Unit,
     onStartClick: () -> Unit,
@@ -123,34 +120,30 @@ fun FlashScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = if (isExpanded) Alignment.Center else Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Subtle capability pill bar
+            // Subtle USB info link
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StatusPill(
-                    text = if (dryRun) "DRY RUN · SAFE" else "LIVE WRITE",
-                    color = if (dryRun) ForgeAmber else ForgeCrimson
-                )
                 TextButton(onClick = onOpenPermissionInfo) {
                     Icon(
                         Icons.Default.Shield,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = if (capabilityMode == CapabilityMode.ROOT_RAW_BLOCK) ForgeEmerald else ForgeAmber
+                        tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (capabilityMode == CapabilityMode.ROOT_RAW_BLOCK) "Root Ready" else "Non-Root Info",
+                        "USB Host Guide",
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -167,7 +160,6 @@ fun FlashScreen(
                     onReset = onReset
                 )
             } else {
-                // Main 3-step Etcher workflow
                 if (isExpanded) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -187,7 +179,7 @@ fun FlashScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
-                            Icons.Default.ArrowForward,
+                            Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.outline
                         )
@@ -203,13 +195,12 @@ fun FlashScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
-                            Icons.Default.ArrowForward,
+                            Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.outline
                         )
                         EtcherFlashCard(
                             enabled = source != null && selectedTarget != null,
-                            dryRun = dryRun,
                             onFlash = onStartClick,
                             modifier = Modifier.weight(1f)
                         )
@@ -249,14 +240,13 @@ fun FlashScreen(
                         Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (dryRun) "Flash! (Safe Dry Run)" else "Flash!",
+                            text = "Flash!",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                // Inline warnings only when relevant (keeps the UI ultra clean!)
                 source?.warnings?.forEach { warn ->
                     InlineBanner(
                         message = warn,
@@ -264,12 +254,12 @@ fun FlashScreen(
                     )
                 }
 
-                // Single essential option
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -315,7 +305,7 @@ fun FlashScreen(
 
                 if (devices.isEmpty()) {
                     InlineBanner(
-                        message = "No USB Type-C drive detected. Internal phone storage is hidden for safety.",
+                        message = "No USB Type-C drive detected. Plug in an OTG flash drive and tap Refresh. Internal phone storage is hidden for safety.",
                         tone = BannerTone.INFO
                     )
                 } else {
@@ -332,7 +322,7 @@ fun FlashScreen(
                             border = BorderStroke(
                                 if (isSelected) 1.5.dp else 1.dp,
                                 if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
                             )
                         ) {
                             Row(
@@ -344,8 +334,7 @@ fun FlashScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(dev.label, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "${ByteFormat.humanReadable(dev.capacityBytes)} · ${dev.vidPidFormatted}" +
-                                            if (dev.isSimulated) " · SIMULATED" else "",
+                                        "${ByteFormat.humanReadable(dev.capacityBytes)} · ${dev.vidPidFormatted}",
                                         style = MonoTabularStyle.copy(
                                             fontSize = MaterialTheme.typography.labelSmall.fontSize,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -361,17 +350,14 @@ fun FlashScreen(
                 }
 
                 OutlinedButton(
-                    onClick = {
-                        onAttachSimUsb()
-                        showTargetSheet = false
-                    },
+                    onClick = onRefreshUsb,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Use Simulated USB (32 GB · Dry Run)")
+                    Text("Rescan USB Devices")
                 }
             }
         }
@@ -396,9 +382,10 @@ private fun EtcherStepCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             if (isReady) 1.5.dp else 1.dp,
-            if (isReady) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-        )
+            if (isReady) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
@@ -411,7 +398,7 @@ private fun EtcherStepCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(40.dp)
             )
             Text(
                 text = stepTitle,
@@ -433,11 +420,12 @@ private fun EtcherStepCard(
             Spacer(Modifier.height(2.dp))
             Button(
                 onClick = onAction,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
             ) {
-                Text(actionLabel)
+                Text(actionLabel, fontWeight = FontWeight.SemiBold)
             }
             if (secondaryLabel != null && onSecondary != null) {
                 TextButton(onClick = onSecondary) {
@@ -453,7 +441,6 @@ private fun EtcherStepCard(
 @Composable
 private fun EtcherFlashCard(
     enabled: Boolean,
-    dryRun: Boolean,
     onFlash: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -463,9 +450,10 @@ private fun EtcherFlashCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             1.dp,
-            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-        )
+            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
@@ -478,18 +466,19 @@ private fun EtcherFlashCard(
                 imageVector = Icons.Default.Bolt,
                 contentDescription = null,
                 tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(40.dp)
             )
             Text("Ready to flash", style = MaterialTheme.typography.titleMedium)
             Text(
-                if (dryRun) "Safe DRY RUN mode" else "Raw USB block write",
+                "USB Type-C Target",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (dryRun) ForgeAmber else ForgeCrimson
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(2.dp))
             Button(
                 onClick = onFlash,
                 enabled = enabled,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
@@ -525,7 +514,8 @@ private fun EtcherProgressCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
@@ -537,7 +527,7 @@ private fun EtcherProgressCard(
             Text(
                 text = when {
                     isDone -> "Flash Complete!"
-                    isFailed -> "Flash Failed"
+                    isFailed -> "Action Stopped"
                     isCancelled -> "Cancelled"
                     isPaused -> "Paused"
                     else -> progress.phase.label
@@ -579,7 +569,7 @@ private fun EtcherProgressCard(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                 ) {
-                    Text("Flash Another")
+                    Text("Done")
                 }
             } else {
                 Row(

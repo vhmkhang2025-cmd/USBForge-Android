@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">USB Forge</string>
-    <string name="app_subtitle">BootMaker Android</string>
-    <string name="notif_channel_flash">Flash Operations</string>
-    <string name="notif_channel_flash_desc">Live progress notifications for USB flashing and verification</string>
+    <string name="app_name">Shin ISO Mobile</string>
+    <string name="app_subtitle">USB &amp; ISO Burner</string>
+    <string name="notif_channel_flash">ISO Burn Operations</string>
+    <string name="notif_channel_flash_desc">Live progress notifications for USB burning and verification</string>
     <string name="notif_channel_download">ISO Downloads</string>
     <string name="notif_channel_download_desc">Progress notifications for OS image downloads</string>
 </resources>

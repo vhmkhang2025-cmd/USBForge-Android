@@ -46,7 +46,7 @@ private val LightColorScheme = lightColorScheme(
 
 @Composable
 fun UsbForgeTheme(
-    themeMode: AppThemeMode = AppThemeMode.DARK,
+    themeMode: AppThemeMode = AppThemeMode.LIGHT,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {

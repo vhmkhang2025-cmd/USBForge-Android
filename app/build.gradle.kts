@@ -15,16 +15,16 @@ android {
         applicationId = "com.usbforge.bootmaker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-mvp"
+        versionCode = 2
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
 
-        // Default MVP safety flag: simulate block writes & verify safely before real hardware flashing
-        buildConfigField("boolean", "DRY_RUN_WRITE", "true")
+        // Production release: DRY_RUN disabled by default
+        buildConfigField("boolean", "DRY_RUN_WRITE", "false")
 
         if (enableNativeBuild) {
             externalNativeBuild {
@@ -56,12 +56,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Keep DRY_RUN_WRITE=true for MVP safety unless explicitly overridden via -PallowRawWrite=true
-            val allowRawWrite = (project.findProperty("allowRawWrite") as? String)?.toBoolean() ?: false
-            buildConfigField("boolean", "DRY_RUN_WRITE", (!allowRawWrite).toString())
+            buildConfigField("boolean", "DRY_RUN_WRITE", "false")
         }
         debug {
-            buildConfigField("boolean", "DRY_RUN_WRITE", "true")
+            buildConfigField("boolean", "DRY_RUN_WRITE", "false")
             applicationIdSuffix = ".debug"
         }
     }

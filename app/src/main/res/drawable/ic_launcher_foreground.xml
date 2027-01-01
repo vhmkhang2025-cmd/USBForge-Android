@@ -3,22 +3,46 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Outer silver/blue optical disc body -->
     <path
-        android:fillColor="#111827"
-        android:pathData="M0,0h108v108h-108z" />
+        android:fillColor="#38BDF8"
+        android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z" />
+    <!-- Inner reflective disc ring -->
     <path
-        android:fillColor="#06B6D4"
-        android:pathData="M34,26h40c4.4,0 8,3.6 8,8v30c0,4.4 -3.6,8 -8,8h-40c-4.4,0 -8,-3.6 -8,-8v-30c0,-4.4 3.6,-8 8,-8z" />
+        android:fillColor="#BAE6FD"
+        android:pathData="M54,28 A26,26 0 1,0 54,80 A26,26 0 1,0 54,28 Z" />
+    <!-- Diagonal sheen wedges for authentic CD/DVD look -->
     <path
-        android:fillColor="#0F172A"
-        android:pathData="M38,34h32v22h-32z" />
+        android:fillColor="#2563EB"
+        android:fillAlpha="0.35"
+        android:pathData="M54,54 L36,33 A26,26 0 0,1 54,28 Z" />
     <path
-        android:fillColor="#22D3EE"
-        android:pathData="M44,41h20v4h-20zM44,48h12v4h-12z" />
+        android:fillColor="#2563EB"
+        android:fillAlpha="0.35"
+        android:pathData="M54,54 L72,75 A26,26 0 0,1 54,80 Z" />
+    <!-- Bright specular wedge -->
     <path
-        android:fillColor="#94A3B8"
-        android:pathData="M42,72h24v12c0,2.2 -1.8,4 -4,4h-16c-2.2,0 -4,-1.8 -4,-4z" />
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.65"
+        android:pathData="M54,54 L66,31 A26,26 0 0,1 79,48 Z" />
     <path
-        android:fillColor="#1E293B"
-        android:pathData="M47,76h5v5h-5zM56,76h5v5h-5z" />
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.55"
+        android:pathData="M54,54 L42,77 A26,26 0 0,1 29,60 Z" />
+    <!-- Disc hub ring -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M54,43 A11,11 0 1,0 54,65 A11,11 0 1,0 54,43 Z" />
+    <!-- Center spindle hole -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,48 A6,6 0 1,0 54,60 A6,6 0 1,0 54,48 Z" />
+    <!-- Disc Burner laser flame badge (bottom-right) -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M71,56 C76,62 81,66 81,73 C81,79.1 76.1,84 70,84 C63.9,84 59,79.1 59,73 C59,68.8 61.2,65.3 64,62.5 C64.2,65.2 66.3,66.2 67.5,64.2 C69.1,61.6 70.1,58.8 71,56 Z" />
+    <!-- Inner bright flame core -->
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M70.5,67 C73.2,70 75,72.2 75,75.2 C75,78 72.8,80.2 70,80.2 C67.2,80.2 65,78 65,75.2 C65,72.8 66.8,70.6 70.5,67 Z" />
 </vector>

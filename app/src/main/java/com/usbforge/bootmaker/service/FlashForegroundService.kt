@@ -93,8 +93,8 @@ class FlashForegroundService : Service() {
         )
 
         val builder = NotificationCompat.Builder(this, UsbForgeApp.CHANNEL_FLASH)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("USB Forge · ${phase.label} ($percent%)")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Shin ISO Mobile · ${phase.label} ($percent%)")
             .setContentText(text)
             .setContentIntent(openIntent)
             .setOnlyAlertOnce(true)
