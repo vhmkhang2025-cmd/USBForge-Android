@@ -3,7 +3,6 @@ package com.usbforge.bootmaker.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -58,7 +56,6 @@ import com.usbforge.bootmaker.ui.theme.MonoTabularStyle
 @Composable
 fun OsStoreScreen(
     catalog: List<OsCatalogItem>,
-    catalogSource: String,
     tasks: Map<String, DownloadTaskState>,
     isExpanded: Boolean,
     onRefreshCatalog: () -> Unit,
@@ -66,19 +63,17 @@ fun OsStoreScreen(
     onPause: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val categories = listOf("All", "Linux", "Windows", "Rescue")
-    var selectedCategory by remember { mutableStateOf("All") }
+    var selectedCategory by remember { mutableStateOf("Linux") }
 
     val filtered = remember(catalog, selectedCategory) {
-        if (selectedCategory == "All") catalog
-        else catalog.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+        catalog.filter { it.category.equals(selectedCategory, ignoreCase = true) }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -86,33 +81,59 @@ fun OsStoreScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("OS ISO Store", style = MaterialTheme.typography.headlineSmall)
+                Text("OS Store", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Catalog source: $catalogSource",
-                    style = MaterialTheme.typography.labelSmall,
+                    if (selectedCategory == "Linux") "Source: distrowatch.com"
+                    else "Source: ISO Media Downloader",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(onClick = onRefreshCatalog) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh OS catalog")
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh catalog")
             }
         }
 
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Clean 2-source switch: Linux (DistroWatch) & Windows (ISO Media Downloader)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = selectedCategory == "Linux",
+                onClick = { selectedCategory = "Linux" },
+                label = { Text("Linux · DistroWatch") }
+            )
+            FilterChip(
+                selected = selectedCategory == "Windows",
+                onClick = { selectedCategory = "Windows" },
+                label = { Text("Windows · ISO Media") }
+            )
+        }
+
+        // Quick browse button to open DistroWatch homepage or Windows Media portal
+        OutlinedButton(
+            onClick = {
+                val url = if (selectedCategory == "Linux") {
+                    "https://distrowatch.com/"
+                } else {
+                    "https://www.microsoft.com/software-download/windows11"
+                }
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
         ) {
-            categories.forEach { cat ->
-                FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { selectedCategory = cat },
-                    label = { Text(cat) }
-                )
-            }
+            Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (selectedCategory == "Linux") "Browse all distros on distrowatch.com"
+                else "Open Microsoft ISO Media Downloader"
+            )
         }
 
         if (catalog.isEmpty()) {
-            repeat(3) { SkeletonCard(heightDp = 112) }
+            repeat(3) { SkeletonCard(heightDp = 96) }
         } else {
             LazyVerticalGrid(
                 columns = if (isExpanded) GridCells.Fixed(2) else GridCells.Fixed(1),
@@ -122,12 +143,12 @@ fun OsStoreScreen(
             ) {
                 items(filtered, key = { it.id }) { item ->
                     val task = tasks[item.id]
-                    OsCatalogCard(
+                    OsCardSimple(
                         item = item,
                         task = task,
                         onStartOrResume = { onStartOrResume(item) },
                         onPause = { onPause(item.id) },
-                        onOpenOfficial = {
+                        onOpenSource = {
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.officialPageUrl)))
                             }
@@ -140,18 +161,18 @@ fun OsStoreScreen(
 }
 
 @Composable
-private fun OsCatalogCard(
+private fun OsCardSimple(
     item: OsCatalogItem,
     task: DownloadTaskState?,
     onStartOrResume: () -> Unit,
     onPause: () -> Unit,
-    onOpenOfficial: () -> Unit
+    onOpenSource: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -162,13 +183,20 @@ private fun OsCatalogCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(item.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                StatusPill(text = item.arch, color = MaterialTheme.colorScheme.primary)
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusPill(text = item.version, color = MaterialTheme.colorScheme.secondary)
-                StatusPill(text = ByteFormat.humanReadable(item.sizeBytes), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${item.version} · ${ByteFormat.humanReadable(item.sizeBytes)}",
+                        style = MonoTabularStyle.copy(
+                            fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+                StatusPill(
+                    text = if (item.category == "Linux") "DistroWatch" else "ISO Media",
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
 
             Text(
@@ -215,7 +243,7 @@ private fun OsCatalogCard(
                         onClick = if (isDownloading) onPause else onStartOrResume,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 46.dp)
                     ) {
                         Icon(
                             if (isDownloading) Icons.Default.Pause else Icons.Default.Download,
@@ -227,22 +255,22 @@ private fun OsCatalogCard(
                             when (task?.status) {
                                 DownloadStatus.DOWNLOADING -> "Pause"
                                 DownloadStatus.PAUSED -> "Resume"
-                                DownloadStatus.COMPLETED -> "Re-verify"
-                                else -> "Download"
+                                DownloadStatus.COMPLETED -> "Downloaded"
+                                else -> "Download ISO"
                             }
                         )
                     }
-                } else {
-                    OutlinedButton(
-                        onClick = onOpenOfficial,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Official Portal")
-                    }
+                }
+
+                OutlinedButton(
+                    onClick = onOpenSource,
+                    modifier = Modifier
+                        .weight(if (item.isDirectDownloadAllowed) 0.7f else 1f)
+                        .heightIn(min = 46.dp)
+                ) {
+                    Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (item.category == "Linux") "DistroWatch" else "Open Portal")
                 }
             }
         }

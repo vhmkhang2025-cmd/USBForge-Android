@@ -3,6 +3,7 @@ package com.usbforge.bootmaker.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,9 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -29,63 +34,67 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usbforge.bootmaker.model.ByteFormat
 import com.usbforge.bootmaker.model.CapabilityMode
-import com.usbforge.bootmaker.model.HashStatus
 import com.usbforge.bootmaker.model.ImageSource
-import com.usbforge.bootmaker.model.PartitionScheme
-import com.usbforge.bootmaker.model.TargetFileSystem
 import com.usbforge.bootmaker.model.UsbTargetDevice
-import com.usbforge.bootmaker.model.WriteConfig
-import com.usbforge.bootmaker.model.WriteMode
 import com.usbforge.bootmaker.model.WritePhase
 import com.usbforge.bootmaker.model.WriteProgress
 import com.usbforge.bootmaker.ui.components.BannerTone
 import com.usbforge.bootmaker.ui.components.InlineBanner
-import com.usbforge.bootmaker.ui.components.PhaseStepper
-import com.usbforge.bootmaker.ui.components.SkeletonCard
-import com.usbforge.bootmaker.ui.components.SpeedSparkline
 import com.usbforge.bootmaker.ui.components.StatusPill
 import com.usbforge.bootmaker.ui.theme.ForgeAmber
 import com.usbforge.bootmaker.ui.theme.ForgeCrimson
 import com.usbforge.bootmaker.ui.theme.ForgeEmerald
 import com.usbforge.bootmaker.ui.theme.MonoTabularStyle
 
+/**
+ * Simple, iconic 3-step Balena Etcher-style flasher screen:
+ *   [1. Flash from file]  →  [2. Select target]  →  [3. Flash!]
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlashScreen(
     source: ImageSource?,
     devices: List<UsbTargetDevice>,
-    selectedTargetId: String?,
+    selectedTarget: UsbTargetDevice?,
     capabilityMode: CapabilityMode,
-    isScanningUsb: Boolean,
-    writeConfig: WriteConfig,
+    verifyAfterWrite: Boolean,
+    dryRun: Boolean,
     progress: WriteProgress,
+    isExpanded: Boolean,
     onPickSaf: () -> Unit,
-    onLoadSampleUbuntu: () -> Unit,
-    onLoadSampleBin: () -> Unit,
+    onGoToStore: () -> Unit,
     onRefreshUsb: () -> Unit,
     onSelectTarget: (UsbTargetDevice) -> Unit,
     onAttachSimUsb: () -> Unit,
     onOpenPermissionInfo: () -> Unit,
-    onSchemeChange: (PartitionScheme) -> Unit,
-    onFsChange: (TargetFileSystem) -> Unit,
-    onModeChange: (WriteMode) -> Unit,
     onVerifyToggle: (Boolean) -> Unit,
     onStartClick: () -> Unit,
     onPause: () -> Unit,
@@ -93,490 +102,486 @@ fun FlashScreen(
     onCancel: () -> Unit,
     onReset: () -> Unit
 ) {
+    var showTargetSheet by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+
+    val isFlashing = progress.phase in listOf(
+        WritePhase.PREPARE_HASH,
+        WritePhase.UNMOUNT_PARTITION,
+        WritePhase.WRITE_BLOCKS,
+        WritePhase.SYNC_VERIFY,
+        WritePhase.PAUSED
+    )
+
     LaunchedEffect(progress.phase) {
-        if (progress.phase == WritePhase.COMPLETED) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        } else if (progress.phase == WritePhase.FAILED) {
+        if (progress.phase == WritePhase.COMPLETED || progress.phase == WritePhase.FAILED) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        SourceCard(
-            source = source,
-            onPickSaf = onPickSaf,
-            onLoadSampleUbuntu = onLoadSampleUbuntu,
-            onLoadSampleBin = onLoadSampleBin
-        )
-
-        UsbTargetCard(
-            devices = devices,
-            selectedTargetId = selectedTargetId,
-            capabilityMode = capabilityMode,
-            isScanning = isScanningUsb,
-            onRefreshUsb = onRefreshUsb,
-            onSelectTarget = onSelectTarget,
-            onAttachSimUsb = onAttachSimUsb,
-            onOpenPermissionInfo = onOpenPermissionInfo
-        )
-
-        PartitionConfigCard(
-            config = writeConfig,
-            source = source,
-            onSchemeChange = onSchemeChange,
-            onFsChange = onFsChange,
-            onModeChange = onModeChange,
-            onVerifyToggle = onVerifyToggle
-        )
-
-        ActionStepperCard(
-            source = source,
-            target = devices.firstOrNull { it.id == selectedTargetId } ?: devices.firstOrNull(),
-            progress = progress,
-            dryRun = writeConfig.dryRun,
-            onStartClick = onStartClick,
-            onPause = onPause,
-            onResume = onResume,
-            onCancel = onCancel,
-            onReset = onReset
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-    }
-}
-
-@Composable
-fun SourceCard(
-    source: ImageSource?,
-    onPickSaf: () -> Unit,
-    onLoadSampleUbuntu: () -> Unit,
-    onLoadSampleBin: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        contentAlignment = if (isExpanded) Alignment.Center else Alignment.TopCenter
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Subtle capability pill bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("1 · Image Source", style = MaterialTheme.typography.titleMedium)
-                if (source != null) {
-                    StatusPill(text = source.format.badge, color = MaterialTheme.colorScheme.primary)
+                StatusPill(
+                    text = if (dryRun) "DRY RUN · SAFE" else "LIVE WRITE",
+                    color = if (dryRun) ForgeAmber else ForgeCrimson
+                )
+                TextButton(onClick = onOpenPermissionInfo) {
+                    Icon(
+                        Icons.Default.Shield,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = if (capabilityMode == CapabilityMode.ROOT_RAW_BLOCK) ForgeEmerald else ForgeAmber
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (capabilityMode == CapabilityMode.ROOT_RAW_BLOCK) "Root Ready" else "Non-Root Info",
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
 
-            if (source == null) {
-                Text(
-                    "Select a local .iso, .img, or .bin file via Storage Access Framework (SAF).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (isFlashing || progress.phase == WritePhase.COMPLETED || progress.phase == WritePhase.FAILED || progress.phase == WritePhase.CANCELLED) {
+                EtcherProgressCard(
+                    sourceName = source?.name ?: "image",
+                    targetLabel = selectedTarget?.label ?: "USB",
+                    progress = progress,
+                    onPause = onPause,
+                    onResume = onResume,
+                    onCancel = onCancel,
+                    onReset = onReset
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onPickSaf,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Pick File")
-                    }
-                    OutlinedButton(
-                        onClick = onLoadSampleUbuntu,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Demo ISO")
-                    }
-                    OutlinedButton(
-                        onClick = onLoadSampleBin,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Demo .BIN")
-                    }
-                }
             } else {
-                Text(source.name, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    source.detectedKind.label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StatusPill(
-                        text = ByteFormat.humanReadable(source.sizeBytes),
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    val hashColor = when (source.hashStatus) {
-                        HashStatus.VERIFIED -> ForgeEmerald
-                        HashStatus.MISMATCH -> ForgeCrimson
-                        HashStatus.VERIFYING -> MaterialTheme.colorScheme.primary
-                        else -> ForgeAmber
-                    }
-                    StatusPill(text = "SHA-256: ${source.hashStatus.label}", color = hashColor)
-                }
-
-                source.computedSha256?.let { sha ->
-                    Text(
-                        text = "SHA-256: ${sha.take(32)}…",
-                        style = MonoTabularStyle.copy(
-                            fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                // Main 3-step Etcher workflow
+                if (isExpanded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        EtcherStepCard(
+                            icon = Icons.Default.Description,
+                            stepTitle = source?.name ?: "Flash from file",
+                            subtitle = source?.let { "${it.format.badge} · ${ByteFormat.humanReadable(it.sizeBytes)}" }
+                                ?: "Select .ISO, .IMG, or .BIN",
+                            actionLabel = if (source == null) "Select image" else "Change",
+                            isReady = source != null,
+                            onAction = onPickSaf,
+                            secondaryLabel = "OS Store",
+                            onSecondary = onGoToStore,
+                            modifier = Modifier.weight(1f)
                         )
+                        Icon(
+                            Icons.Default.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.outline
+                        )
+                        EtcherStepCard(
+                            icon = Icons.Default.Usb,
+                            stepTitle = selectedTarget?.label ?: "Select target",
+                            subtitle = selectedTarget?.let {
+                                "${ByteFormat.humanReadable(it.capacityBytes)} · ${it.vidPidFormatted}"
+                            } ?: "USB Type-C drive",
+                            actionLabel = if (selectedTarget == null) "Select target" else "Change",
+                            isReady = selectedTarget != null,
+                            onAction = { showTargetSheet = true },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            Icons.Default.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.outline
+                        )
+                        EtcherFlashCard(
+                            enabled = source != null && selectedTarget != null,
+                            dryRun = dryRun,
+                            onFlash = onStartClick,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
+                    EtcherStepCard(
+                        icon = Icons.Default.Description,
+                        stepTitle = source?.name ?: "Flash from file",
+                        subtitle = source?.let { "${it.format.badge} · ${ByteFormat.humanReadable(it.sizeBytes)}" }
+                            ?: "Select .ISO, .IMG, or .BIN",
+                        actionLabel = if (source == null) "Select image" else "Change",
+                        isReady = source != null,
+                        onAction = onPickSaf,
+                        secondaryLabel = "Download OS",
+                        onSecondary = onGoToStore,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    EtcherStepCard(
+                        icon = Icons.Default.Usb,
+                        stepTitle = selectedTarget?.label ?: "Select target",
+                        subtitle = selectedTarget?.let {
+                            "${ByteFormat.humanReadable(it.capacityBytes)} · ${it.vidPidFormatted}"
+                        } ?: "Plug in USB Type-C drive",
+                        actionLabel = if (selectedTarget == null) "Select target" else "Change",
+                        isReady = selectedTarget != null,
+                        onAction = { showTargetSheet = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = onStartClick,
+                        enabled = source != null && selectedTarget != null,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                    ) {
+                        Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (dryRun) "Flash! (Safe Dry Run)" else "Flash!",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
-                source.warnings.forEach { warn ->
+                // Inline warnings only when relevant (keeps the UI ultra clean!)
+                source?.warnings?.forEach { warn ->
                     InlineBanner(
                         message = warn,
                         tone = if (source.isOpticalBinWarning) BannerTone.ERROR else BannerTone.WARN
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onPickSaf, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Change Source")
+                // Single essential option
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Verify after write", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Check written blocks to detect faulty USB drives",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = verifyAfterWrite, onCheckedChange = onVerifyToggle)
                     }
                 }
             }
         }
     }
-}
 
-@Composable
-fun UsbTargetCard(
-    devices: List<UsbTargetDevice>,
-    selectedTargetId: String?,
-    capabilityMode: CapabilityMode,
-    isScanning: Boolean,
-    onRefreshUsb: () -> Unit,
-    onSelectTarget: (UsbTargetDevice) -> Unit,
-    onAttachSimUsb: () -> Unit,
-    onOpenPermissionInfo: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    if (showTargetSheet) {
+        ModalBottomSheet(onDismissRequest = { showTargetSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("2 · USB Type-C Target", style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onOpenPermissionInfo) {
-                        Icon(
-                            Icons.Default.Shield,
-                            contentDescription = "USB Host & Root capability explanation",
-                            tint = if (capabilityMode == CapabilityMode.ROOT_RAW_BLOCK) ForgeEmerald else ForgeAmber
-                        )
-                    }
-                    IconButton(onClick = onRefreshUsb) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Rescan USB devices")
-                    }
-                }
-            }
-
-            StatusPill(
-                text = capabilityMode.label,
-                color = if (capabilityMode == CapabilityMode.ROOT_RAW_BLOCK) ForgeEmerald else ForgeAmber
-            )
-
-            if (isScanning) {
-                SkeletonCard(heightDp = 78)
-            } else if (devices.isEmpty()) {
-                InlineBanner(
-                    message = "No USB Type-C flash drive detected. Plug in an OTG drive or attach a simulated USB target for safe DRY_RUN testing.",
-                    tone = BannerTone.INFO
-                )
-                OutlinedButton(
-                    onClick = onAttachSimUsb,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Usb, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Attach Simulated USB (32 GB)")
+                    Text("Select USB Target", style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = onRefreshUsb) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Rescan USB")
+                    }
                 }
-            } else {
-                devices.forEach { dev ->
-                    val selected = dev.id == selectedTargetId || (selectedTargetId == null && dev == devices.first())
-                    val borderColor = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
 
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectTarget(dev) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (selected) 0.7f else 0.35f)
-                        ),
-                        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                if (devices.isEmpty()) {
+                    InlineBanner(
+                        message = "No USB Type-C drive detected. Internal phone storage is hidden for safety.",
+                        tone = BannerTone.INFO
+                    )
+                } else {
+                    devices.forEach { dev ->
+                        val isSelected = selectedTarget?.id == dev.id
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelectTarget(dev)
+                                    showTargetSheet = false
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                if (isSelected) 1.5.dp else 1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                            )
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(dev.label, style = MaterialTheme.typography.titleSmall)
-                                StatusPill(
-                                    text = if (dev.isSimulated) "SIMULATED" else dev.mountState,
-                                    color = if (dev.isSimulated) ForgeAmber else ForgeEmerald
-                                )
-                            }
-                            Text(
-                                "${dev.vendorName} ${dev.productName} · VID:PID ${dev.vidPidFormatted}",
-                                style = MonoTabularStyle.copy(
-                                    fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                            if (dev.capacityBytes > 0) {
-                                val usedFrac = (dev.usedBytes.toFloat() / dev.capacityBytes.toFloat()).coerceIn(0f, 1f)
-                                LinearProgressIndicator(
-                                    progress = { usedFrac },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
+                                Icon(Icons.Default.Usb, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(dev.label, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "Used: ${ByteFormat.humanReadable(dev.usedBytes)}",
-                                        style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize)
-                                    )
-                                    Text(
-                                        "Total: ${ByteFormat.humanReadable(dev.capacityBytes)}",
-                                        style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                                        "${ByteFormat.humanReadable(dev.capacityBytes)} · ${dev.vidPidFormatted}" +
+                                            if (dev.isSimulated) " · SIMULATED" else "",
+                                        style = MonoTabularStyle.copy(
+                                            fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     )
                                 }
-                            }
-                            if (dev.hasDataPartitions) {
-                                InlineBanner(
-                                    message = "Existing data partitions detected. Flashing will erase this drive.",
-                                    tone = BannerTone.WARN
-                                )
+                                if (isSelected) {
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = ForgeEmerald)
+                                }
                             }
                         }
                     }
                 }
+
+                OutlinedButton(
+                    onClick = {
+                        onAttachSimUsb()
+                        showTargetSheet = false
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Use Simulated USB (32 GB · Dry Run)")
+                }
             }
         }
     }
 }
 
 @Composable
-fun PartitionConfigCard(
-    config: WriteConfig,
-    source: ImageSource?,
-    onSchemeChange: (PartitionScheme) -> Unit,
-    onFsChange: (TargetFileSystem) -> Unit,
-    onModeChange: (WriteMode) -> Unit,
-    onVerifyToggle: (Boolean) -> Unit,
+private fun EtcherStepCard(
+    icon: ImageVector,
+    stepTitle: String,
+    subtitle: String,
+    actionLabel: String,
+    isReady: Boolean,
+    onAction: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+        border = BorderStroke(
+            if (isReady) 1.5.dp else 1.dp,
+            if (isReady) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+        )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Partition & Write Mode", style = MaterialTheme.typography.titleMedium)
-
-            Text("Partition Scheme", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PartitionScheme.entries.forEach { scheme ->
-                    FilterChip(
-                        selected = config.partitionScheme == scheme,
-                        onClick = { onSchemeChange(scheme) },
-                        label = { Text(scheme.name) }
-                    )
-                }
-            }
-
-            Text("Target File System", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TargetFileSystem.entries.forEach { fs ->
-                    FilterChip(
-                        selected = config.fileSystem == fs,
-                        onClick = { onFsChange(fs) },
-                        label = { Text(fs.label) }
-                    )
-                }
-            }
-
-            if (source?.exceedsFat32Limit == true && config.fileSystem == TargetFileSystem.FAT32) {
-                InlineBanner(
-                    message = "Warning: Source is >4 GB while target FS is FAT32. Switch to exFAT/NTFS or DD Raw mode.",
-                    tone = BannerTone.WARN
-                )
-            }
-
-            Text("Write Mode", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WriteMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = config.writeMode == mode,
-                        onClick = { onModeChange(mode) },
-                        label = { Text(mode.label) }
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(38.dp)
+            )
+            Text(
+                text = stepTitle,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MonoTabularStyle.copy(
+                    fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Button(
+                onClick = onAction,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Read-back Verification", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Detects fake-capacity or corrupted USB flash drives",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Text(actionLabel)
+            }
+            if (secondaryLabel != null && onSecondary != null) {
+                TextButton(onClick = onSecondary) {
+                    Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(secondaryLabel)
                 }
-                Switch(checked = config.verifyAfterWrite, onCheckedChange = onVerifyToggle)
             }
         }
     }
 }
 
 @Composable
-fun ActionStepperCard(
-    source: ImageSource?,
-    target: UsbTargetDevice?,
-    progress: WriteProgress,
+private fun EtcherFlashCard(
+    enabled: Boolean,
     dryRun: Boolean,
-    onStartClick: () -> Unit,
+    onFlash: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Bolt,
+                contentDescription = null,
+                tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(38.dp)
+            )
+            Text("Ready to flash", style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (dryRun) "Safe DRY RUN mode" else "Raw USB block write",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (dryRun) ForgeAmber else ForgeCrimson
+            )
+            Spacer(Modifier.height(2.dp))
+            Button(
+                onClick = onFlash,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+            ) {
+                Text("Flash!", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EtcherProgressCard(
+    sourceName: String,
+    targetLabel: String,
+    progress: WriteProgress,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onCancel: () -> Unit,
-    onReset: () -> Unit,
-    modifier: Modifier = Modifier
+    onReset: () -> Unit
 ) {
-    val isRunning = progress.phase in listOf(
-        WritePhase.PREPARE_HASH,
-        WritePhase.UNMOUNT_PARTITION,
-        WritePhase.WRITE_BLOCKS,
-        WritePhase.SYNC_VERIFY
-    )
+    val isDone = progress.phase == WritePhase.COMPLETED
+    val isFailed = progress.phase == WritePhase.FAILED
+    val isCancelled = progress.phase == WritePhase.CANCELLED
     val isPaused = progress.phase == WritePhase.PAUSED
+    val accent = when {
+        isDone -> ForgeEmerald
+        isFailed -> ForgeCrimson
+        isPaused -> ForgeAmber
+        else -> MaterialTheme.colorScheme.primary
+    }
 
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("3 · Flash & Live Stepper", style = MaterialTheme.typography.titleMedium)
-                StatusPill(
-                    text = if (dryRun) "DRY_RUN SAFE" else "LIVE WRITE",
-                    color = if (dryRun) ForgeAmber else ForgeCrimson
-                )
-            }
+            Text(
+                text = when {
+                    isDone -> "Flash Complete!"
+                    isFailed -> "Flash Failed"
+                    isCancelled -> "Cancelled"
+                    isPaused -> "Paused"
+                    else -> progress.phase.label
+                },
+                style = MaterialTheme.typography.headlineSmall,
+                color = accent
+            )
+            Text(
+                "$sourceName → $targetLabel",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
 
-            PhaseStepper(currentPhase = progress.phase)
+            LinearProgressIndicator(
+                progress = { progress.overallProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp),
+                color = accent
+            )
 
-            if (progress.phase != WritePhase.IDLE) {
-                LinearProgressIndicator(
-                    progress = { progress.overallProgress },
+            val latestMb = progress.speedHistoryMbPs.lastOrNull() ?: 0f
+            Text(
+                "${(progress.overallProgress * 100).toInt()}%  ·  ${"%.1f".format(latestMb)} MB/s  ·  ETA ${ByteFormat.formatEta(progress.etaSeconds)}",
+                style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize)
+            )
+            Text(
+                progress.statusMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            if (isDone || isFailed || isCancelled) {
+                Button(
+                    onClick = onReset,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp),
-                    color = when (progress.phase) {
-                        WritePhase.COMPLETED -> ForgeEmerald
-                        WritePhase.FAILED -> ForgeCrimson
-                        WritePhase.PAUSED -> ForgeAmber
-                        else -> MaterialTheme.colorScheme.primary
-                    }
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .heightIn(min = 48.dp)
                 ) {
-                    Text(
-                        "${(progress.overallProgress * 100).toInt()}% · ${ByteFormat.humanReadable(progress.bytesProcessed)} / ${ByteFormat.humanReadable(progress.totalBytes)}",
-                        style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize)
-                    )
-                    Text(
-                        "ETA ${ByteFormat.formatEta(progress.etaSeconds)}",
-                        style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize)
-                    )
+                    Text("Flash Another")
                 }
-
-                SpeedSparkline(
-                    samplesMbPs = progress.speedHistoryMbPs,
-                    lineColor = if (progress.phase == WritePhase.COMPLETED) ForgeEmerald else MaterialTheme.colorScheme.primary
-                )
-
-                val latestMb = progress.speedHistoryMbPs.lastOrNull() ?: 0f
-                Text(
-                    text = "Throughput: ${"%.1f".format(latestMb)} MB/s — ${progress.statusMessage}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             } else {
-                Text(
-                    progress.statusMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (isRunning || isPaused) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -597,7 +602,7 @@ fun ActionStepperCard(
                     }
                     Button(
                         onClick = onCancel,
-                        colors = ButtonDefaults.buttonColors(containerColor = ForgeCrimson),
+                        colors = ButtonDefaults.buttonColors(containerColor = ForgeCrimson, contentColor = Color.White),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -606,30 +611,6 @@ fun ActionStepperCard(
                         Spacer(Modifier.width(6.dp))
                         Text("Cancel")
                     }
-                }
-            } else if (progress.phase == WritePhase.COMPLETED || progress.phase == WritePhase.CANCELLED || progress.phase == WritePhase.FAILED) {
-                Button(
-                    onClick = onReset,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text("Start Another USB")
-                }
-            } else {
-                Button(
-                    onClick = onStartClick,
-                    enabled = source != null && target != null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                ) {
-                    Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (dryRun) "Review & Start Dry Run" else "Review & Flash USB",
-                        fontWeight = FontWeight.SemiBold
-                    )
                 }
             }
         }
